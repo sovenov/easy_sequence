@@ -1,4 +1,3 @@
-
 # Easy Sequence — редактор диаграмм PlantUML онлайн и офлайн
 
 ## Ссылка на страницу --> [sovenov.github.io/easy_sequence](https://sovenov.github.io/easy_sequence)
