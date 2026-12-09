@@ -107,7 +107,8 @@ select {
   font: inherit;
 }
 code, pre, kbd, samp { font-family: var(--mono); }
-button {
+button,
+.donate {
   appearance: none;
   cursor: pointer;
   border: 0;
@@ -121,7 +122,8 @@ button {
   white-space: nowrap;
   border-radius: 7px;
 }
-button:hover {
+button:hover,
+.donate:hover {
   background: var(--sunk);
 }
 button:disabled {
@@ -129,13 +131,15 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+.donate:focus-visible,
 [tabindex]:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
-button:active:not(:disabled) {
+button:active:not(:disabled),
+.donate:active {
   transform: translateY(1px);
 }
 [hidden] {
@@ -212,7 +216,8 @@ svg.ico {
   align-items: center;
   gap: 6px;
 }
-.topbar nav button {
+.topbar nav button,
+.topbar .donate {
   height: 28px;
 }
 .topbar nav .ico {
@@ -229,8 +234,23 @@ svg.ico {
 .quiet {
   font-size: 13px;
 }
+.donate { text-decoration: none; }
 .donate .ico {
+  --heart-red: #f13746;
   color: #b46572;
+  transition: color 0.25s ease-in-out;
+}
+.donate .heart-fill {
+  fill: var(--heart-red);
+  stroke: none;
+  clip-path: inset(100% 0 0);
+  transition: clip-path 0.25s ease-in-out;
+}
+@media (any-hover: hover) {
+  .donate:hover .ico {
+    color: var(--heart-red);
+  }
+  .donate:hover .heart-fill { clip-path: inset(0% 0 0); }
 }
 .icon {
   width: 34px;
@@ -248,6 +268,29 @@ svg.ico {
 .navline {
   margin: 0 3px;
 }
+.language-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.language-picker select {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  height: 28px;
+  width: auto;
+  margin: 0;
+  padding: 0 19px 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.language-picker select:hover { background: var(--soft); }
+.language-picker option { color: var(--ink); background: var(--bg); }
+.language-picker .ico { position: absolute; right: 2px; pointer-events: none; }
 .docbar {
   height: 32px;
   padding: 0 9px;
@@ -1089,8 +1132,10 @@ dialog::backdrop {
   <span class="brand-divider"></span><span class="brand-caption">Редактор PlantUML</span>
   <nav aria-label="О приложении">
     <button id="aboutBtn" class="quiet" title="О сайте"><i data-icon="info"></i><span>О сайте</span></button>
-    <button id="donateBtn" class="quiet donate" title="Поддержать"><i data-icon="heart"></i><span>Поддержать</span></button>
-    <span class="navline"></span><button id="themeBtn" class="icon" title="Включить тёмную тему" aria-label="Включить тёмную тему"><i data-icon="moon"></i></button>
+    <a id="donateBtn" class="quiet donate" href="https://dalink.to/sovenov" target="_blank" rel="noopener noreferrer" title="Поддержать" aria-label="Поддержать"><i data-icon="heart"></i><span>Поддержать</span></a>
+    <span class="navline" aria-hidden="true"></span>
+    <label class="language-picker"><select id="languageSelect" title="Язык интерфейса" aria-label="Язык интерфейса"><option value="ru" lang="ru">RU</option><option value="en" lang="en">EN</option></select><i data-icon="down" class="small"></i></label>
+    <span class="navline" aria-hidden="true"></span><button id="themeBtn" class="icon" title="Включить тёмную тему" aria-label="Включить тёмную тему"><i data-icon="moon"></i></button>
   </nav>
 </header>
 <main id="workspace">
@@ -1180,7 +1225,8 @@ const icons = {
     '<path d="M3 5h15m-3-3 3 3-3 3M21 12H6m3-3-3 3 3 3M3 19h15m-3-3 3 3-3 3" stroke-width="2.1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/>',
   heart:
-    '<path d="M20.5 5.7a5.3 5.3 0 0 0-7.5 0L12 6.8l-1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 21l8.5-7.8a5.3 5.3 0 0 0 0-7.5Z"/>',
+    '<defs><path id="support-heart" d="M20.5 5.7a5.3 5.3 0 0 0-7.5 0L12 6.8l-1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 21l8.5-7.8a5.3 5.3 0 0 0 0-7.5Z"/></defs>' +
+    '<use href="#support-heart" class="heart-fill"/><use href="#support-heart"/>',
   moon: '<path d="M20.5 14a8.8 8.8 0 0 1-10.9-11A9 9 0 1 0 20.5 14Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1258,6 +1304,259 @@ const example = [
 ].join("\n");
 const emptySource = "@startuml\n\n@enduml";
 const prefix = "easy-sequence:v1:";
+const englishLabels = {
+  "Easy Sequence — редактор диаграмм PlantUML онлайн и офлайн": "Easy Sequence — online and offline PlantUML editor",
+  "Редактируйте диаграммы последовательности PlantUML с живым предпросмотром, рисуйте стрелки мышью и экспортируйте PNG, SVG или JPEG. Редактор работает офлайн в одном HTML-файле.": "Edit PlantUML sequence diagrams with a live preview, draw messages with the mouse, and export PNG, SVG or JPEG. The editor works offline in a single HTML file.",
+  "Easy Sequence — редактор диаграмм PlantUML": "Easy Sequence — PlantUML diagram editor",
+  "Код PlantUML и диаграмма рядом. Рисуйте сообщения мышью, делитесь схемой по ссылке или скачайте редактор для работы офлайн.": "Edit PlantUML beside the diagram. Draw messages with the mouse, share a link, or download the editor to work offline.",
+  "Easy Sequence — редактор диаграмм PlantUML с экспортом в PNG, SVG и JPEG. Для редактирования и предпросмотра включите JavaScript. Редактор работает и из локального файла": "Easy Sequence is a PlantUML editor with PNG, SVG and JPEG export. Enable JavaScript to edit and preview diagrams. You can also open the editor from a local file",
+  "Редактор PlantUML": "PlantUML editor",
+  "О приложении": "About the application",
+  "О сайте": "About",
+  "Поддержать": "Support",
+  "Включить тёмную тему": "Switch to dark theme",
+  "Редактор исходного кода": "Source editor",
+  "Действия с исходным кодом": "Source actions",
+  "Отменить (Ctrl+Z)": "Undo (Ctrl+Z)",
+  "Отменить": "Undo",
+  "Повторить (Ctrl+Shift+Z)": "Redo (Ctrl+Shift+Z)",
+  "Повторить": "Redo",
+  "Форматировать код": "Format code",
+  "Подсветка синтаксиса": "Syntax highlighting",
+  "Выключить подсветку синтаксиса": "Turn off syntax highlighting",
+  "Открыть файл": "Open file",
+  "Сохранение в файл": "Save to file",
+  "Код PlantUML": "PlantUML source",
+  "Сохранено локально": "Saved locally",
+  "Стр. 1, ст. 1": "Ln 1, Col 1",
+  "Ширина редактора": "Editor width",
+  "Предпросмотр диаграммы": "Diagram preview",
+  "Мои диаграммы": "My diagrams",
+  "Новая диаграмма": "New diagram",
+  "Поделиться": "Share",
+  "Экспорт": "Export",
+  "Инструменты диаграммы. Выбор": "Diagram tools. Select",
+  "Инструменты диаграммы": "Diagram tools",
+  "Выбор": "Select",
+  "Выбор и перемещение участников": "Select and move participants",
+  "Стрелка": "Arrow",
+  "Нарисовать сообщение между линиями жизни": "Draw a message between lifelines",
+  "Кисть": "Brush",
+  "Ластик": "Eraser",
+  "Настройки кисти": "Brush settings",
+  "Цвет": "Color",
+  "Толщина": "Width",
+  "Мягкость": "Softness",
+  "Настройки ластика": "Eraser settings",
+  "Диаметр": "Diameter",
+  "Холст диаграммы": "Diagram canvas",
+  "Подготовка…": "Preparing…",
+  "Для перемещения холста используйте ПКМ.": "Drag with the right mouse button to pan.",
+  "Уменьшить": "Zoom out",
+  "Масштаб 100%": "Reset zoom to 100%",
+  "Увеличить": "Zoom in",
+  "Закрыть": "Close",
+  "— редактор диаграмм PlantUML. Код и рисунок открыты рядом и обновляются вместе.": "is a PlantUML diagram editor. Edit the source and see the diagram update beside it.",
+  "Вставьте PlantUML или откройте файл. Обычный UML можно вводить без обрамления. Для других форматов используйте их собственные блоки, например": "Paste PlantUML or open a file. You can omit the start and end markers for ordinary UML. For other formats, use their own blocks, such as",
+  "или": "or",
+  "На диаграмме последовательности перетащите заголовок участника влево или вправо. Инструментом «Стрелка» протяните сообщение от одной линии жизни к другой. Двойной щелчок по сообщению открывает подпись.": "In a sequence diagram, drag a participant header left or right to reorder it. Use the Arrow tool to draw a message between two lifelines. Double-click a message to edit its label.",
+  "Нажмите значок инструмента в левом верхнем углу холста, чтобы открыть панель. «Кисть» рисует поверх диаграммы и на свободном поле. «Ластик» стирает рисунок в пределах своего диаметра. Ctrl+Z отменяет последний жест, Ctrl+Shift+Z возвращает его.": "Click the tool icon in the upper left of the canvas to open the toolbar. The brush draws on the diagram and the surrounding canvas. The eraser removes marks within its diameter. Ctrl+Z undoes the last stroke and Ctrl+Shift+Z restores it.",
+  "Каждая вкладка сохраняется в браузере. Через значок дискеты можно связать её с отдельным файлом. По запросу браузера подтвердите право на запись.": "Each tab is saved in your browser. Use the disk icon to link a tab to a separate file. Allow write access when your browser asks.",
+  "Ссылка содержит текущий исходник. Экспорт сохраняет изображение или файл .puml с исходным типом диаграммы.": "A shared link contains the current source. Export the diagram as an image or save its original PlantUML format as a .puml file.",
+  "Поддерживаются Chrome 109 и Firefox 115 ESR или новее. В Firefox файл .puml можно скачать через «Экспорт». Встроен официальный PlantUML Core 1.2026.10, включая темы. Обработка происходит на устройстве. Локальные !include можно добавить через меню дискеты. Сетевые ресурсы и дополнительные библиотеки сервера требуют локальных копий. Разделы UML newpage показаны на общем холсте. Выражения, для которых движок не указывает редактируемую строку, меняются в коде.": "Requires Chrome 109, Firefox 115 ESR or newer. In Firefox, use Export to download a .puml file. The official PlantUML Core 1.2026.10 engine and its themes run on your device. Add local !include files from the disk menu. Network resources and extra server libraries require local copies. UML newpage sections share a canvas. Edit expressions directly in the source when the engine cannot identify an editable line.",
+  "JavaScript и WebAssembly. Chrome 109+, Firefox 115 ESR+.": "JavaScript and WebAssembly. Chrome 109+, Firefox 115 ESR+.",
+  "Браузерный редактор PlantUML с живым предпросмотром и графическим редактированием диаграмм последовательности. Автономная версия помещается в один HTML-файл.": "A browser-based PlantUML editor with a live preview and visual editing for sequence diagrams. The offline version fits in a single HTML file.",
+  "Редактор диаграмм PlantUML": "PlantUML diagram editor",
+  "Редактирование сообщений и порядка участников диаграммы последовательности мышью": "Edit messages and reorder sequence diagram participants with the mouse",
+  "Предпросмотр UML, интеллект-карт и диаграмм Ганта": "Preview UML diagrams, mind maps and Gantt charts",
+  "Импорт и экспорт исходника PlantUML (.puml)": "Import and export PlantUML source (.puml)",
+  "Экспорт диаграмм в PNG, SVG и JPEG": "Export diagrams to PNG, SVG and JPEG",
+  "Обмен диаграммами по ссылке и работа офлайн": "Share diagrams by link and work offline",
+  "Сохраняю резервную копию…": "Saving a backup…",
+  "Сохранено в резервном хранилище": "Saved to backup storage",
+  "Сохранено до закрытия вкладки · скачайте .puml": "Saved for this session · download the .puml file",
+  "Правки не сохранены · скачайте .puml": "Changes could not be saved · download the .puml file",
+  "Файл требует внимания": "File needs attention",
+  "На диске ожидает доступа": "Waiting for file access",
+  "Запись в файл…": "Writing to file…",
+  "Локальное сохранение недоступно": "Local storage unavailable",
+  "Мало места в локальном хранилище": "Local storage is almost full",
+  "Сохранено локально и в файле": "Saved locally and to file",
+  "Заканчивается место в локальном хранилище. При заполнении редактор переключится на резервное сохранение.": "Local storage is nearly full. The editor will switch to backup storage when it fills up.",
+  "Правки переживут F5. Перед закрытием вкладки скачайте исходник .puml.": "Your changes will survive a reload. Download the .puml source before closing this tab.",
+  "Браузер не смог сохранить правки. Скачайте исходник .puml через «Экспорт».": "The browser could not save your changes. Download the .puml source from Export.",
+  "Диаграмма по ссылке": "Shared diagram",
+  "Не удалось прочитать диаграмму из ссылки. Открыта локальная вкладка.": "Could not read the diagram from the link. A local tab was opened.",
+  "Действия с вкладкой": "Tab actions",
+  "Действия с вкладкой ": "Tab actions for ",
+  "Переименовать": "Rename",
+  "Удалить вкладку": "Delete tab",
+  "Удалить все остальные вкладки": "Delete all other tabs",
+  "Не удалось загрузить подсветку PlantUML": "Could not load PlantUML syntax highlighting",
+  "Включить подсветку синтаксиса": "Turn on syntax highlighting",
+  "Стр. ": "Ln ",
+  ", ст. ": ", Col ",
+  "Включить светлую тему": "Switch to light theme",
+  "Библиотека не входит в автономную сборку: ": "Library not included in the offline editor: ",
+  "Подключите файл ": "Attach file ",
+  "Слишком много уровней вложенности JSON.": "Too many levels of JSON nesting.",
+  "Проверьте синтаксис YAML перед форматированием.": "Check the YAML syntax before formatting.",
+  "Форматируйте каждую диаграмму в отдельной вкладке.": "Format each diagram in a separate tab.",
+  "Сначала закройте блок <style>.": "Close the <style> block first.",
+  "Форматирование блока с директивами PlantUML пропущено.": "Formatting was skipped because the block contains PlantUML directives.",
+  "Для блоков @start": "Formatting for @start",
+  " форматирование пока недоступно.": " blocks is not available yet.",
+  "Код уже отформатирован.": "Code is already formatted.",
+  "Проверьте синтаксис JSON перед форматированием.": "Check the JSON syntax before formatting.",
+  "Во вкладке может быть одна диаграмма. Откройте следующий блок в новой вкладке.": "Each tab holds one diagram. Open the next block in a new tab.",
+  "Строка ": "Line ",
+  "Обновление…": "Updating…",
+  "Проверьте код": "Check the source",
+  "Встроенная версия PlantUML не поддерживает тип @start": "The bundled PlantUML engine does not support @start",
+  "Движок вернул некорректный SVG.": "The engine returned invalid SVG.",
+  "Ошибка синтаксиса PlantUML": "PlantUML syntax error",
+  "Не удалось прочитать изображение.": "Could not read the image.",
+  "Введите код диаграммы PlantUML или откройте файл.": "Enter PlantUML source or open a file.",
+  "Пустая диаграмма": "Empty diagram",
+  "Стрелки мышью доступны для диаграмм последовательности": "Drawing arrows with the mouse is available in sequence diagrams",
+  "Инструменты диаграммы. ": "Diagram tools. ",
+  "Это сообщение создаётся выражением PlantUML. Измените его в исходном коде.": "This message is generated by a PlantUML expression. Edit it in the source.",
+  "Тип стрелки": "Arrow type",
+  "Вызов →": "Call →",
+  "Ответ ⇢": "Reply ⇢",
+  "Асинхронное сообщение ⇥": "Asynchronous message ⇥",
+  "Подпись сообщения": "Message label",
+  "Текст над стрелкой": "Text above the arrow",
+  "Диаграмма изменилась. Выберите сообщение ещё раз.": "The diagram has changed. Select the message again.",
+  "Отмена": "Cancel",
+  "Сохранить": "Save",
+  "Добавить": "Add",
+  "Удалить": "Delete",
+  "Редактировать сообщение": "Edit message",
+  "Новое сообщение": "New message",
+  "Движок сохраняет заданную группировку. Порядок этих участников можно изменить в исходном коде.": "The engine keeps these participants grouped. Edit their order in the source.",
+  "Высота редактора": "Editor height",
+  "Другая вкладка блокирует хранилище": "Another tab is blocking storage access",
+  "Хранилище файлов недоступно": "File storage is unavailable",
+  "Связь с файлом действует в этом сеансе. Браузер не сохранил разрешение.": "The file is linked for this session. The browser could not save the permission.",
+  "Файл изменён в другой программе. Откройте его отдельно или выберите «Сохранить как…».": "Another application changed the file. Open it separately or choose “Save as…”.",
+  "Не удалось записать файл.": "Could not write to the file.",
+  "Для записи в файл нужно возобновить доступ.": "Restore file access to resume saving.",
+  "Автозапись в файл отключена.": "File autosave is off.",
+  "Браузер поддерживает скачивание копии .puml.": "Use this browser to download a .puml copy.",
+  "Браузер не предоставил доступ к файлу.": "The browser did not grant access to the file.",
+  "Диаграмма PlantUML": "PlantUML diagram",
+  "Этот файл уже связан с другой вкладкой.": "This file is already linked to another tab.",
+  "Автозапись включена · ": "Autosave is on · ",
+  "Не удалось связать файл. ": "Could not link the file. ",
+  "Включить автозапись в файл": "Enable file autosave",
+  "Возобновить доступ к файлу": "Restore file access",
+  "Сохранить как…": "Save as…",
+  "Отключить автозапись": "Disable autosave",
+  "Скачать исходник .puml": "Download .puml source",
+  "Подключённые файлы…": "Attached files…",
+  "Сохранённые диаграммы…": "Saved diagrams…",
+  "Диаграмма": "Diagram",
+  "Файл открыт в новой вкладке.": "Opened the file in a new tab.",
+  "Не удалось открыть файл. ": "Could not open the file. ",
+  "Исходный код PlantUML": "PlantUML source",
+  "Дождитесь корректного предпросмотра диаграммы.": "Wait for a valid diagram preview.",
+  "Недостаточно памяти для изображения.": "There is not enough memory for the image.",
+  "Не удалось экспортировать изображение. ": "Could not export the image. ",
+  "Изображение PNG": "PNG image",
+  "Векторный SVG": "SVG vector image",
+  "Изображение JPEG": "JPEG image",
+  "Исходник PlantUML (.puml)": "PlantUML source (.puml)",
+  "Подключите исходники, которые эта диаграмма читает через ": "Attach the source files that this diagram reads with ",
+  ". Их содержимое сохранится во вкладке и войдёт в ссылку для отправки.": ". Their contents will be saved in this tab and included in the shared link.",
+  "Подключённые файлы": "Attached files",
+  "Добавить файлы": "Add files",
+  "Выбрать папку": "Choose folder",
+  "Готово": "Done",
+  "Убрать ": "Remove ",
+  "Не удалось прочитать файлы. ": "Could not read the files. ",
+  "Диаграмма ": "Diagram ",
+  "Переименовать вкладку": "Rename tab",
+  "Название диаграммы": "Diagram name",
+  "Удалить вкладку?": "Delete tab?",
+  "Локальная копия «": "The local copy of “",
+  "» будет удалена. Файл на диске сохранится.": "” will be deleted. The file on disk will be kept.",
+  "Подтвердите удаление": "Confirm deletion",
+  "Останется только ": "Only ",
+  ") будут удалены. Файлы на диске сохранятся.": ") will be deleted. Files on disk will be kept.",
+  "Удалить остальные вкладки": "Delete other tabs",
+  "Удалить все остальные вкладки?": "Delete all other tabs?",
+  "Оставить вкладку ": "Keep the tab ",
+  "Продолжить": "Continue",
+  "Не удалось удалить «": "Could not delete “",
+  "». Вкладки остались открыты.": "”. The tabs are still open.",
+  "Скачать редактор": "Download editor",
+  "Понятно": "Got it",
+  "Адрес страницы скопирован.": "Page address copied.",
+  "Код диаграммы скопирован.": "Diagram code copied.",
+  "Нажмите Ctrl+C, чтобы скопировать выделенный текст.": "Press Ctrl+C to copy the selected text.",
+  "Адрес страницы": "Page address",
+  "Копировать адрес страницы": "Copy page address",
+  "Код диаграммы": "Diagram code",
+  "Копировать код диаграммы": "Copy diagram code",
+  "Язык интерфейса": "Interface language",
+  ". Локальные копии остальных открытых диаграмм (": " will remain. Local copies of the other open diagrams (",
+  " и удалить остальные (": " and delete the others ("
+};
+
+function preferredLanguage() {
+  const saved = preference("language");
+  const embedded = document.documentElement.dataset.defaultLanguage;
+  if (saved === "en" || saved === "ru") return saved;
+  if (embedded === "en" || embedded === "ru") return embedded;
+  let locale = navigator.languages?.find(Boolean) || navigator.language ||
+    navigator.userLanguage || navigator.systemLanguage;
+  if (!locale) {
+    try { locale = Intl.DateTimeFormat().resolvedOptions().locale; } catch {}
+  }
+  return /^(?:ru|uk|kk|be)(?:[-_]|$)/i.test(locale || "") ? "ru" : "en";
+}
+let language = preferredLanguage();
+function tr(label) {
+  return language === "en" ? englishLabels[label] ?? label : label;
+}
+// Capture only the original interface, before user tabs, source or SVG enter the DOM.
+function labelBindings(root) {
+  const labels = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, original = node.data, key = original.trim();
+    if (Object.hasOwn(englishLabels, key)) labels.push(() => { node.data = original.replace(key, () => tr(key)); });
+  }
+  for (const element of [root, ...root.querySelectorAll("[title],[aria-label],[placeholder],meta[content]")]) {
+    for (const attr of ["title", "aria-label", "placeholder", "content"]) {
+      const key = element.getAttribute(attr);
+      if (key && Object.hasOwn(englishLabels, key)) labels.push(() => element.setAttribute(attr, tr(key)));
+    }
+  }
+  return labels;
+}
+const interfaceLabels = [document.querySelector(".topbar"), $("workspace"), $("dlgClose"),
+  ...document.head.querySelectorAll("meta[content]")].flatMap(labelBindings);
+const schemaNode = document.querySelector('script[type="application/ld+json"]');
+const schemaSource = JSON.parse(schemaNode.textContent);
+function paintLanguage() {
+  document.documentElement.lang = language;
+  $("languageSelect").value = language;
+  interfaceLabels.forEach(update => update());
+  document.querySelector('meta[property="og:locale"]').content = language === "ru" ? "ru_RU" : "en_US";
+  const schema = {...schemaSource, inLanguage: language, featureList: schemaSource.featureList.map(tr)};
+  for (const key of ["description", "browserRequirements", "applicationSubCategory"]) schema[key] = tr(schemaSource[key]);
+  schemaNode.textContent = JSON.stringify(schema);
+  document.title = tr(editorTitle);
+}
+function localizedAbout() {
+  const section = document.createElement("div");
+  section.innerHTML = aboutContent;
+  labelBindings(section).forEach(update => update());
+  return section.innerHTML;
+}
+paintLanguage();
 const docPrefix = prefix + "doc:";
 const journalPrefix = prefix + "recovery:";
 const capacityKey = prefix + "capacity-probe";
@@ -1266,10 +1565,56 @@ let lowSpace = false, capacityTimer, changedSize = 0, checkedKeyCount = 0, backu
 // Downloaded copies open a fresh pair of examples. Saved work stays in the library.
 const openedTabs = document.documentElement.dataset.startup === "examples" ? new Map() : null;
 const viewKey = prefix + (openedTabs ? "examples-view" : "view");
-const starterDiagrams = [
-  ["Оформление заказа", example, "checkout.puml"],
-  ["Один запрос", "@startuml\nКлиент -> Сервер : Запрос\n@enduml", "request.puml"],
-];
+const englishExample = [
+  "@startuml",
+  "title Order checkout",
+  "autonumber",
+  "",
+  "' Participants",
+  'actor "Customer" as Client #DEEBFA',
+  'participant "Storefront" as Web #E4EFFA',
+  'participant "Order service" as API #DAE6F7',
+  'database "Database" as DB #E6EAF7',
+  "",
+  "' Messages",
+  "Client -> Web : Place order",
+  "Web -> API : Create order",
+  "activate API",
+  "",
+  "group Record order",
+  "    API -> DB : Save order",
+  "    DB --> API : Order number",
+  "end",
+  "",
+  "API --> Web : Order created",
+  "deactivate API",
+  "Web --> Client : Confirmation",
+  "",
+  "@enduml",
+].join("\n");
+const starterSets = {
+  ru: [
+    ["Оформление заказа", example, "checkout.puml"],
+    ["Один запрос", "@startuml\nКлиент -> Сервер : Запрос\n@enduml", "request.puml"],
+  ],
+  en: [
+    ["Order checkout", englishExample, "checkout.puml"],
+    ["Single request", "@startuml\nClient -> Server : Request\n@enduml", "request.puml"],
+  ],
+};
+function createStarter(index, save = false) {
+  const doc = createDoc(...starterSets[language][index]);
+  doc.starterIndex = index;
+  if (save) persist(doc);
+  return doc;
+}
+function isPristineStarter(doc) {
+  return Number.isInteger(doc.starterIndex) && !doc.ink?.length && !doc.resources?.length &&
+    Object.values(starterSets).some(set => {
+      const original = set[doc.starterIndex];
+      return original && doc.name === original[0] && doc.code === original[1] && doc.fileName === original[2];
+    });
+}
 const docs = new Map(),
   histories = new Map();
 let currentId,
@@ -1335,21 +1680,21 @@ function localStatus() {
   const bound = bindings.get(currentId);
   const state = saveStates.get(currentId);
   const status = {
-    pending: "Сохраняю резервную копию…",
-    backup: "Сохранено в резервном хранилище",
-    session: "Сохранено до закрытия вкладки · скачайте .puml",
-    failed: "Правки не сохранены · скачайте .puml",
+    pending: tr("Сохраняю резервную копию…"),
+    backup: tr("Сохранено в резервном хранилище"),
+    session: tr("Сохранено до закрытия вкладки · скачайте .puml"),
+    failed: tr("Правки не сохранены · скачайте .puml"),
   };
-  const label = (bound?.error && state !== "failed" ? "Файл требует внимания" : status[state]) ||
+  const label = (bound?.error && state !== "failed" ? tr("Файл требует внимания") : status[state]) ||
     (bound?.waiting
-        ? "На диске ожидает доступа"
+        ? tr("На диске ожидает доступа")
         : bound?.saving
-          ? "Запись в файл…"
-          : !localOk ? "Локальное сохранение недоступно"
-          : lowSpace ? "Мало места в локальном хранилище"
+          ? tr("Запись в файл…")
+          : !localOk ? tr("Локальное сохранение недоступно")
+          : lowSpace ? tr("Мало места в локальном хранилище")
           : bound
-            ? "Сохранено локально и в файле"
-            : "Сохранено локально");
+            ? tr("Сохранено локально и в файле")
+            : tr("Сохранено локально"));
   const error = state === "failed" || !!bound?.error || (!state && !localOk);
   $("localStatus").classList.toggle("bad", error);
   $("localStatus").classList.toggle("warn", !error && (lowSpace || state === "session"));
@@ -1371,7 +1716,7 @@ function checkCapacity() {
     low = error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED";
     localOk = low;
   }
-  if (low && !lowSpace) toast("Заканчивается место в локальном хранилище. При заполнении редактор переключится на резервное сохранение.");
+  if (low && !lowSpace) toast(tr("Заканчивается место в локальном хранилище. При заполнении редактор переключится на резервное сохранение."));
   lowSpace = low;
   localStatus();
 }
@@ -1418,8 +1763,8 @@ function backUp(doc, json, journaled) {
     const state = journaled ? "session" : "failed";
     saveStates.set(id, state);
     if (previous !== state) toast("«" + doc.name + "». " + (journaled
-      ? "Правки переживут F5. Перед закрытием вкладки скачайте исходник .puml."
-      : "Браузер не смог сохранить правки. Скачайте исходник .puml через «Экспорт»."));
+      ? tr("Правки переживут F5. Перед закрытием вкладки скачайте исходник .puml.")
+      : tr("Браузер не смог сохранить правки. Скачайте исходник .puml через «Экспорт».")));
   }).finally(() => {
     if (pendingBackups.get(id) === job) pendingBackups.delete(id);
     if (id === currentId) localStatus();
@@ -1427,6 +1772,7 @@ function backUp(doc, json, journaled) {
   pendingBackups.set(id, job);
 }
 function persist(doc) {
+  if (doc.starterIndex != null && (!isPristineStarter(doc) || bindings.has(doc.id))) delete doc.starterIndex;
   doc.savedAt = Math.max(Date.now(), (doc.savedAt || 0) + 1);
   const json = JSON.stringify(doc), id = doc.id;
   try {
@@ -1498,14 +1844,14 @@ function openStarterTabs(savedTabs) {
       if (!Array.isArray(entry)) continue;
       const [id, index] = entry;
       if (docs.has(id)) openedTabs.set(id, index);
-      else if (Number.isInteger(index) && starterDiagrams[index]) {
-        const doc = createDoc(...starterDiagrams[index]);
+      else if (Number.isInteger(index) && starterSets[language][index]) {
+        const doc = createStarter(index);
         openedTabs.set(doc.id, index);
       }
     }
   }
   if (!openedTabs.size) {
-    starterDiagrams.forEach((args, index) => openedTabs.set(createDoc(...args).id, index));
+    starterSets[language].forEach((_, index) => openedTabs.set(createStarter(index).id, index));
   }
 }
 function displayName(code) {
@@ -1513,7 +1859,7 @@ function displayName(code) {
     code
       .match(/^\s*title[ \t]+(.+)/im)?.[1]
       .trim()
-      .slice(0, 80) || "Диаграмма по ссылке"
+      .slice(0, 80) || tr("Диаграмма по ссылке")
   );
 }
 function bytes64(data) {
@@ -1587,7 +1933,7 @@ function readShared() {
     return shared;
   } catch {
     toast(
-      "Не удалось прочитать диаграмму из ссылки. Открыта локальная вкладка.",
+      tr("Не удалось прочитать диаграмму из ссылки. Открыта локальная вкладка."),
     );
     return null;
   }
@@ -1671,8 +2017,9 @@ function setTab(id) {
   updateHistory();
 }
 function updateDocumentTitle(doc) {
-  document.title = doc.code === example && doc.name === starterDiagrams[0][0]
-    ? editorTitle : doc.name + " · Easy Sequence";
+  const [name, code] = starterSets[language][0];
+  document.title = doc.name === name && doc.code === code
+    ? tr(editorTitle) : doc.name + " · Easy Sequence";
 }
 function renderTabs() {
   const strip = $("tabs");
@@ -1694,15 +2041,15 @@ function renderTabs() {
     tab.ondblclick = () => renameDoc(d);
     const more = document.createElement("button");
     more.className = "micro";
-    more.title = "Действия с вкладкой";
-    more.setAttribute("aria-label", "Действия с вкладкой " + d.name);
+    more.title = tr("Действия с вкладкой");
+    more.setAttribute("aria-label", tr("Действия с вкладкой ") + d.name);
     more.setAttribute("aria-expanded", "false");
     more.innerHTML = icon("more");
     const openActions = (contextEvent) =>
       showMenu(more, [
-        ["edit", "Переименовать", () => renameDoc(d)],
-        ["trash", "Удалить вкладку", () => deleteDoc(d), "danger"],
-        ["trash", "Удалить все остальные вкладки", tabs.length > 1 ? () => confirmDeleteOtherTabs(d) : null, "danger"],
+        ["edit", tr("Переименовать"), () => renameDoc(d)],
+        ["trash", tr("Удалить вкладку"), () => deleteDoc(d), "danger"],
+        ["trash", tr("Удалить все остальные вкладки"), tabs.length > 1 ? () => confirmDeleteOtherTabs(d) : null, "danger"],
       ], contextEvent);
     more.onclick = () => openActions();
     wrap.oncontextmenu = (event) => {
@@ -1782,7 +2129,7 @@ async function initializeSyntax() {
     Object.assign(syntax, {registry, grammar, themes: data.themes});
     applySyntaxTheme();
   } catch (error) {
-    console.error("Не удалось загрузить подсветку PlantUML", error);
+    console.error(tr("Не удалось загрузить подсветку PlantUML"), error);
   }
 }
 function applySyntaxTheme() {
@@ -1813,7 +2160,7 @@ function updateSyntaxToggle() {
   const button = $("syntaxToggle");
   button.disabled = !codeContext;
   button.setAttribute("aria-pressed", String(enabled));
-  button.title = enabled ? "Выключить подсветку синтаксиса" : "Включить подсветку синтаксиса";
+  button.title = enabled ? tr("Выключить подсветку синтаксиса") : tr("Включить подсветку синтаксиса");
   highlightCanvas.hidden = !enabled;
   source.classList.toggle("native-text", !enabled);
   if (enabled) syntaxLoading ||= initializeSyntax();
@@ -1895,7 +2242,7 @@ function cursorInfo() {
   const prefix = source.value.slice(0, source.selectionStart);
   const row = prefix.split("\n").length;
   $("caret").textContent =
-    "Стр. " + row + ", ст. " + (prefix.length - prefix.lastIndexOf("\n"));
+    tr("Стр. ") + row + tr(", ст. ") + (prefix.length - prefix.lastIndexOf("\n"));
   const nums = $("gutter").firstChild;
   nums.querySelector(".current")?.classList.remove("current");
   nums.children[row - 1]?.classList.add("current");
@@ -1937,7 +2284,7 @@ function setTheme(mode) {
   applySyntaxTheme();
   preference("theme", mode);
   const dark = mode === "dark";
-  const label = dark ? "Включить светлую тему" : "Включить тёмную тему";
+  const label = dark ? tr("Включить светлую тему") : tr("Включить тёмную тему");
   $("themeBtn").innerHTML = icon(dark ? "sun" : "moon");
   $("themeBtn").title = label;
   $("themeBtn").setAttribute("aria-label", label);
@@ -1973,7 +2320,7 @@ function engine() {
   return enginePromise;
 }
 globalThis.PLANTUML_STDLIB_LOADER = (url, ok, fail) => {
-  fail("Библиотека не входит в автономную сборку: " + url);
+  fail(tr("Библиотека не входит в автономную сборку: ") + url);
   return true;
 };
 let activeResources = [],
@@ -1999,7 +2346,7 @@ globalThis.PLANTUML_FILE_LOADER = (path, from, ok, fail) => {
   );
   const found = exact || (byName.length === 1 ? byName[0] : null);
   if (found) ok(found.path, found.text);
-  else fail("Подключите файл " + path);
+  else fail(tr("Подключите файл ") + path);
 };
 const openDiagram = /^\s*[@\\]start([a-z][\w]*)\b/i;
 const closeDiagram = /^\s*[@\\]end([a-z][\w]*)\b/i;
@@ -2036,9 +2383,51 @@ function diagramBlock(code) {
 }
 // Match complete relations only. The label can itself contain arrows, colons, URLs or markup.
 const umlRelation = /^("(?:\\.|[^"\\])*"|[\p{L}\p{N}_.$]+)[ \t]*(<{0,2}-+(?:\[[^\]\s]+\]-*)?>{0,2})[ \t]*("(?:\\.|[^"\\])*"|[\p{L}\p{N}_.$]+)(?:[ \t]*(\+\+|--|\*\*|!!))?[ \t]*(?::[ \t]*(.*))?$/u;
+// Blank lines separate sections. A comment introducing a section travels with its first command.
+function paragraphRole(line) {
+  if (/^(?:else(?:if)?|case|fork again|split again|!else(?:if)?)\b/i.test(line)) return "branch";
+  if (/^(?:end(?:\s|$)|end(?:if|while|switch|[hr]?note|legend|title|caption|header|footer|ref)\b|!end\w+\b|repeat\s+while\b|}|<\/style>)/i.test(line)) return "close";
+  if (/^(?:==|newpage\b)/i.test(line)) return "divider";
+  if (/^(?:alt|opt|group|loop|par|critical|break|box|if|while|repeat|fork|split|switch|partition|!(?:if|ifdef|ifndef|while|foreach))\b/i.test(line)) return "open";
+  if (/^(?:title|caption|header|footer|autonumber|skinparam|scale|hide|show|allowmixing|!\w+)\b/i.test(line))
+    return "settings";
+  if (/^(?:actor|participant|boundary|control|entity|database|collections|queue|abstract|class|interface|enum|object|component|artifact|node|usecase|state|rectangle|package|cloud|storage|folder|annotation|record|struct)\s/i.test(line))
+    return line.endsWith("{") ? "declarationBlock" : "declaration";
+  return "body";
+}
+function spaceUmlParagraphs(lines, kinds, literalRows) {
+  const output = [];
+  let previous = "", comments = [];
+  for (const [i, line] of lines.entries()) {
+    if (literalRows.has(i) || !["statement", "comment"].includes(kinds[i])) {
+      for (const comment of comments) output.push(comment);
+      comments = [];
+      output.push(line);
+      previous = "literal";
+      continue;
+    }
+    const text = line.trim();
+    if (!text) continue;
+    if (kinds[i] === "comment") { comments.push(line); continue; }
+    const role = paragraphRole(text);
+    const insideBlock = previous === "open" || previous === "declarationBlock" || previous === "branch" ||
+      role === "close" || role === "branch" || previous === "literal";
+    const sectionBoundary = previous !== role || role === "divider";
+    if (previous && !insideBlock && sectionBoundary) output.push("");
+    for (const comment of comments) output.push(comment);
+    comments = [];
+    output.push(line);
+    previous = role;
+  }
+  for (const comment of comments) output.push(comment);
+  return output;
+}
 function formatUmlLines(lines) {
   const originalRows = new Map();
   const originalKinds = sourceFormatter.lineKinds(lines);
+  const first = lines.find((line, i) => originalKinds[i] === "statement" && line.trim());
+  // These embedded languages can use empty rows as part of a drawing or a data literal.
+  if (/^\s*(?:(?:ditaa|salt|jcckit|math|latex|nwdiag|rackdiag|packetdiag)\b|(?:strict\s+)?(?:di)?graph\b|\{\s*$)/i.test(first || "")) return lines;
   let literalEnd = null, continuation = false, noteBody = false;
   // Keep embedded artwork, participant labels and continued commands out of the UML lexer.
   const input = lines.map((line, i) => {
@@ -2049,9 +2438,12 @@ function formatUmlLines(lines) {
     }
     if (!literalEnd && !continuation) {
       if (originalKinds[i] !== "statement") return line;
-      if (/^\s*(?:actor|participant|boundary|control|entity|database|collections|queue)\b.*\[\s*$/i.test(line)) literalEnd = /^\s*\]\s*$/;
+      if (/^\s*(?:actor|participant|boundary|control|entity|database|collections|queue|rectangle|component|artifact|node|usecase|card|folder|cloud|storage)\b.*\[\s*$/i.test(line)) literalEnd = /^\s*\]\s*$/;
       else if (/^\s*sprite\b.*\{\s*$/i.test(line)) literalEnd = /^\s*\}\s*$/;
       else if (/^\s*!definelong\b/i.test(line)) literalEnd = /^\s*!enddefinelong\b/i;
+      else if (/^\s*!(?:unquoted\s+)?procedure\b/i.test(line)) literalEnd = /^\s*!endprocedure\b/i;
+      else if (/^\s*!(?:unquoted\s+)?function\b/i.test(line) && !/!return\b/i.test(line)) literalEnd = /^\s*!endfunction\b/i;
+      else if (/^\s*!startsub\b/i.test(line)) literalEnd = /^\s*!endsub\b/i;
       else if (/^\s*(?:floating\s+)?[hr]?note(?:\s|$)/i.test(line) &&
                !/^\s*(?:floating\s+)?[hr]?note\s+"/i.test(line) && !line.trimEnd().endsWith("{") &&
                !line.replace(/"(?:\\.|[^"\\])*"/g, "").includes(":")) {
@@ -2068,7 +2460,7 @@ function formatUmlLines(lines) {
   });
   const kinds = originalRows.size ? sourceFormatter.lineKinds(input) : originalKinds;
   const result = sourceFormatter.formatBody(input, "  ", "");
-  return result.map((line, i) => {
+  const aligned = result.map((line, i) => {
     if (originalRows.has(i)) return originalRows.get(i);
     if (kinds[i] !== "statement") return line;
     if (/^\s*(?:title|caption|header|footer|newpage|return|group|alt|else|loop|par|ref)\s/i.test(input[i])) return line;
@@ -2078,6 +2470,7 @@ function formatUmlLines(lines) {
     return line.match(/^\s*/)[0] + from + " " + arrow + " " + to +
       (activation ? " " + activation : "") + (label === undefined ? "" : " :" + (label ? " " + label : ""));
   });
+  return spaceUmlParagraphs(aligned, kinds, originalRows);
 }
 function formatJsonBody(body) {
   // Validate the syntax, then print original tokens to preserve numbers, escapes and duplicate keys.
@@ -2089,7 +2482,7 @@ function formatJsonBody(body) {
   for (const [i, token] of tokens.entries()) {
     if (token === "{" || token === "[") {
       output.push(token);
-      if (++depth > 256) throw Error("Слишком много уровней вложенности JSON.");
+      if (++depth > 256) throw Error(tr("Слишком много уровней вложенности JSON."));
       if (!["}", "]"].includes(tokens[i + 1])) output.push(newline());
     } else if (token === "}" || token === "]") {
       depth--;
@@ -2103,7 +2496,7 @@ function formatJsonBody(body) {
 function formatYamlBody(data) {
   const options = {schema: "failsafe", uniqueKeys: false};
   const doc = sourceFormatter.parseDocument(data + "\n", options);
-  if (doc.errors.length || doc.warnings.length) throw Error("Проверьте синтаксис YAML перед форматированием.");
+  if (doc.errors.length || doc.warnings.length) throw Error(tr("Проверьте синтаксис YAML перед форматированием."));
   const pretty = doc.toString({indent: 2, lineWidth: 0});
   const printed = sourceFormatter.parseDocument(pretty, options);
   // PlantUML displays some YAML flow collections as literal text. Keep the spelling
@@ -2131,7 +2524,7 @@ function formatYamlBody(data) {
 }
 function formatPlantUml(code) {
   const {kind, start, end, entries, next} = diagramBlock(code);
-  if (next >= 0) throw Error("Форматируйте каждую диаграмму в отдельной вкладке.");
+  if (next >= 0) throw Error(tr("Форматируйте каждую диаграмму в отдельной вкладке."));
   if (!entries.length || !code.trim()) return code;
   const lines = code.split("\n");
   const first = start < 0 ? entries[0].i : entries[start].i + 1;
@@ -2148,22 +2541,33 @@ function formatPlantUml(code) {
       if (!line || /^#highlight\b/i.test(line)) dataStart++;
       else if (/^<style>$/i.test(line)) {
         const close = body.findIndex((row, i) => i > dataStart && /^\s*<\/style>\s*$/i.test(row));
-        if (close < 0) throw Error("Сначала закройте блок <style>.");
+        if (close < 0) throw Error(tr("Сначала закройте блок <style>."));
         dataStart = close + 1;
       } else break;
     }
     const rows = body.slice(dataStart);
     if (rows.some(line => /^\s*(?:!|<style>|skinparam\b|#highlight\b)/i.test(line)))
-      throw Error("Форматирование блока с директивами PlantUML пропущено.");
+      throw Error(tr("Форматирование блока с директивами PlantUML пропущено."));
     if (rows.length) {
       const data = rows.join("\n");
       const value = kind === "json" ? formatJsonBody(data) : formatYamlBody(data);
       formatted = body.slice(0, dataStart).concat(value.split("\n"));
     }
-  } else throw Error("Для блоков @start" + kind + " форматирование пока недоступно.");
-  if (start >= 0) lines[first - 1] = lines[first - 1].trim();
-  if (end >= 0) lines[last] = lines[last].trim();
-  return lines.slice(0, first).concat(formatted, lines.slice(last)).join("\n");
+  } else throw Error(tr("Для блоков @start") + kind + tr(" форматирование пока недоступно."));
+  const before = lines.slice(0, first), after = lines.slice(last);
+  if (start >= 0) {
+    const marker = before.pop().trim();
+    if (before.every(line => !line.trim())) before.length = 0;
+    before.push(marker);
+  }
+  if (end >= 0) {
+    after[0] = after[0].trim();
+    if (after.length > 1 && after.slice(1).every(line => !line.trim())) {
+      after.length = 1;
+      if (code.endsWith("\n")) after.push("");
+    }
+  }
+  return before.concat(formatted, after).join("\n");
 }
 function formattedOffset(before, after, offset) {
   if (offset === before.length) return after.length;
@@ -2180,7 +2584,7 @@ $("formatBtn").onclick = () => {
   const code = source.value;
   try {
     const formatted = formatPlantUml(code);
-    if (code === formatted) return toast("Код уже отформатирован.");
+    if (code === formatted) return toast(tr("Код уже отформатирован."));
     const start = formattedOffset(code, formatted, source.selectionStart);
     const end = formattedOffset(code, formatted, source.selectionEnd);
     const direction = source.selectionDirection, top = source.scrollTop, left = source.scrollLeft;
@@ -2192,14 +2596,14 @@ $("formatBtn").onclick = () => {
     source.scrollLeft = left;
     cursorInfo();
   } catch (error) {
-    toast(error instanceof SyntaxError ? "Проверьте синтаксис JSON перед форматированием." : error.message);
+    toast(error instanceof SyntaxError ? tr("Проверьте синтаксис JSON перед форматированием.") : error.message);
   }
 };
 function prepare(code) {
   const block = diagramBlock(code);
   const {start, end, next, kind} = block;
   if (next >= 0) {
-    const error = Error("Во вкладке может быть одна диаграмма. Откройте следующий блок в новой вкладке.");
+    const error = Error(tr("Во вкладке может быть одна диаграмма. Откройте следующий блок в новой вкладке."));
     error.line = block.entries[next].i;
     throw error;
   }
@@ -2223,7 +2627,7 @@ function setIssue(message, line = null) {
   box.append(document.createTextNode(message));
   if (Number.isInteger(line)) {
     const button = document.createElement("button");
-    button.textContent = "Строка " + (line + 1);
+    button.textContent = tr("Строка ") + (line + 1);
     button.onclick = () => selectLine(line);
     box.append(" ", button);
   }
@@ -2248,7 +2652,7 @@ function renderStatus(text, state) {
 function scheduleRender(delay = 140) {
   const ticket = ++revision;
   clearTimeout(renderTimer);
-  renderStatus("Обновление…", "pending");
+  renderStatus(tr("Обновление…"), "pending");
   renderTimer = setTimeout(() => renderCurrent(ticket), delay);
 }
 function failRender(text, line = null) {
@@ -2263,11 +2667,11 @@ function failRender(text, line = null) {
   if (view.position) viewport.scrollTo(view.position.left, view.position.top);
   else centerDiagram();
   setIssue(text, line);
-  renderStatus("Проверьте код", "error");
+  renderStatus(tr("Проверьте код"), "error");
 }
 let dotRenderer;
 function unsupportedDiagram(kind) {
-  return new Error("Встроенная версия PlantUML не поддерживает тип @start" + kind + ".");
+  return new Error(tr("Встроенная версия PlantUML не поддерживает тип @start") + kind + ".");
 }
 function renderSvg(prepared, dark, resources = current()?.resources || []) {
   const job = renderQueue.then(async () => {
@@ -2298,7 +2702,7 @@ function renderSvg(prepared, dark, resources = current()?.resources || []) {
 function parseSvg(raw, prepared) {
   const xml = new DOMParser().parseFromString(raw, "image/svg+xml"),
     root = xml.documentElement;
-  if (root.localName !== "svg") throw Error("Движок вернул некорректный SVG.");
+  if (root.localName !== "svg") throw Error(tr("Движок вернул некорректный SVG."));
   const texts = [...root.querySelectorAll("text")].map((t) =>
     t.textContent.trim(),
   );
@@ -2308,7 +2712,7 @@ function parseSvg(raw, prepared) {
     throw unsupportedDiagram(prepared.kind);
   if (loc && /^PlantUML version/i.test(texts[0])) {
     const line = Number(loc.match(/\(line (\d+)\)/i)[1]) - 1;
-    const error = Error(texts.at(-1) || "Ошибка синтаксиса PlantUML");
+    const error = Error(texts.at(-1) || tr("Ошибка синтаксиса PlantUML"));
     error.line = prepared.map[line];
     throw error;
   }
@@ -2331,7 +2735,7 @@ function parseSvg(raw, prepared) {
     "image/svg+xml",
   ).documentElement;
   if (parsed.localName !== "svg")
-    throw Error("Не удалось прочитать изображение.");
+    throw Error(tr("Не удалось прочитать изображение."));
   for (const anchor of parsed.querySelectorAll("a"))
     anchor.replaceWith(...anchor.childNodes);
   for (const el of parsed.querySelectorAll("[style]")) {
@@ -2470,9 +2874,9 @@ async function renderCurrent(ticket) {
     if (prep.empty) {
       if (ticket === revision) {
         failRender(
-          "Введите код диаграммы PlantUML или откройте файл.",
+          tr("Введите код диаграммы PlantUML или откройте файл."),
         );
-        renderStatus("Пустая диаграмма", "idle");
+        renderStatus(tr("Пустая диаграмма"), "idle");
       }
       return;
     }
@@ -2863,9 +3267,9 @@ document.addEventListener("pointerdown", closeToolboxOutside, true);
 document.addEventListener("focusin", closeToolboxOutside);
 function syncSequenceTool() {
   const button = $("drawTool"), disabled = !!svgModel && !svgModel.parties.length;
+  button.title = disabled ? tr("Стрелки мышью доступны для диаграмм последовательности") : tr("Нарисовать сообщение между линиями жизни");
   if (button.disabled === disabled) return;
   button.disabled = disabled;
-  button.title = disabled ? "Стрелки мышью доступны для диаграмм последовательности" : "Нарисовать сообщение между линиями жизни";
   if (disabled && tool === "draw") setTool("pick", false);
   if (!disabled && tool === "pick" && preference("tool") === "draw") setTool("draw", false);
 }
@@ -2882,7 +3286,7 @@ function setTool(value, save = true) {
     b.setAttribute("aria-pressed", String(on));
     if (on) {
       toolToggle.replaceChildren(b.querySelector("svg").cloneNode(true));
-      const label = "Инструменты диаграммы. " + b.getAttribute("aria-label");
+      const label = tr("Инструменты диаграммы. ") + b.getAttribute("aria-label");
       toolToggle.title = label;
       toolToggle.setAttribute("aria-label", label);
     }
@@ -3161,7 +3565,7 @@ function messageForm({ item, from, to, y }) {
       svgModel.messages.filter((m) => m.line === item.line).length > 1)
   ) {
     setIssue(
-      "Это сообщение создаётся выражением PlantUML. Измените его в исходном коде.",
+      tr("Это сообщение создаётся выражением PlantUML. Измените его в исходном коде."),
       item.line,
     );
     return;
@@ -3193,20 +3597,20 @@ function messageForm({ item, from, to, y }) {
       plain(from.label) +
       "</b> → <b>" +
       plain(to.label) +
-      '</b></p><label for="arrowStyle">Тип стрелки</label><select id="arrowStyle"><option value="->">Вызов →</option><option value="-->">Ответ ⇢</option><option value="->>">Асинхронное сообщение ⇥</option></select>';
+      "</b></p><label for=\"arrowStyle\">" + tr("Тип стрелки") + "</label><select id=\"arrowStyle\"><option value=\"->\">" + tr("Вызов →") + "</option><option value=\"-->\">" + tr("Ответ ⇢") + "</option><option value=\"->>\">" + tr("Асинхронное сообщение ⇥") + "</option></select>";
   } else
     html =
-      '<p class="hint">Строка ' +
+      "<p class=\"hint\">" + tr("Строка ") +
       (item.line + 1) +
       " · <code>" +
       plain(original.head) +
       "</code></p>";
   html +=
-    '<label for="messageLabel">Подпись сообщения</label><textarea id="messageLabel" placeholder="Текст над стрелкой"></textarea>';
+    "<label for=\"messageLabel\">" + tr("Подпись сообщения") + "</label><textarea id=\"messageLabel\" placeholder=\"" + tr("Текст над стрелкой") + "\"></textarea>";
   const accept = () => {
     if (!liveModel() || model !== svgModel) {
       closeDialog();
-      toast("Диаграмма изменилась. Выберите сообщение ещё раз.");
+      toast(tr("Диаграмма изменилась. Выберите сообщение ещё раз."));
       return;
     }
     const label = $("messageLabel").value.replace(/\r?\n/g, "\\n");
@@ -3229,12 +3633,12 @@ function messageForm({ item, from, to, y }) {
     replaceCode(lines.join("\n"));
   };
   const actions = [
-    ["Отмена", closeDialog],
-    [item ? "Сохранить" : "Добавить", accept, "primary"],
+    [tr("Отмена"), closeDialog],
+    [item ? tr("Сохранить") : tr("Добавить"), accept, "primary"],
   ];
   if (item)
     actions.unshift([
-      "Удалить",
+      tr("Удалить"),
       () => {
         if (model !== svgModel || !liveModel()) {
           closeDialog();
@@ -3247,7 +3651,7 @@ function messageForm({ item, from, to, y }) {
       "danger",
     ]);
   showDialog(
-    item ? "Редактировать сообщение" : "Новое сообщение",
+    item ? tr("Редактировать сообщение") : tr("Новое сообщение"),
     html,
     actions,
   );
@@ -3306,7 +3710,7 @@ async function reorderParty(from, to) {
     if (liveModel() && svgModel === model) replaceCode(proposed);
   } catch {
     toast(
-      "Движок сохраняет заданную группировку. Порядок этих участников можно изменить в исходном коде.",
+      tr("Движок сохраняет заданную группировку. Порядок этих участников можно изменить в исходном коде."),
     );
   } finally {
     busyDraw = false;
@@ -3328,7 +3732,7 @@ function updateSplitMetrics() {
   const min = mobile ? Math.max(20, 110 / extent * 100) : (gutter + parseFloat(getComputedStyle(source).fontSize)) / extent * 100;
   const dimension = mobile ? pane.clientHeight : pane.getBoundingClientRect().width;
   split.setAttribute("aria-orientation", mobile ? "horizontal" : "vertical");
-  split.setAttribute("aria-label", mobile ? "Высота редактора" : "Ширина редактора");
+  split.setAttribute("aria-label", mobile ? tr("Высота редактора") : tr("Ширина редактора"));
   split.setAttribute("aria-valuemin", Math.min(70, min).toFixed(2));
   split.setAttribute("aria-valuenow", (dimension / extent * 100).toFixed(2));
 }
@@ -3379,7 +3783,7 @@ function openStore(name, storeName) {
     request.onupgradeneeded = () => request.result.createObjectStore(storeName);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(Error("Другая вкладка блокирует хранилище"));
+    request.onblocked = () => reject(Error(tr("Другая вкладка блокирует хранилище")));
   });
 }
 async function storeRequest(database, name, method, ...args) {
@@ -3390,7 +3794,7 @@ async function storeRequest(database, name, method, ...args) {
     const req = tx.objectStore(name)[method](...args);
     tx.oncomplete = () => resolve(req.result);
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || Error("Хранилище файлов недоступно"));
+    tx.onabort = () => reject(tx.error || Error(tr("Хранилище файлов недоступно")));
   });
 }
 function savedBinding(id, operation = "get", value) {
@@ -3404,7 +3808,7 @@ async function rememberBinding(id, b) {
     if (!b.sessionOnly) {
       b.sessionOnly = true;
       toast(
-        "Связь с файлом действует в этом сеансе. Браузер не сохранил разрешение.",
+        tr("Связь с файлом действует в этом сеансе. Браузер не сохранил разрешение."),
       );
     }
   }
@@ -3447,7 +3851,7 @@ async function flushDisk(id) {
         const existing = await (await b.handle.getFile()).text();
         if (existing !== b.last && existing !== code)
           throw Error(
-            "Файл изменён в другой программе. Откройте его отдельно или выберите «Сохранить как…».",
+            tr("Файл изменён в другой программе. Откройте его отдельно или выберите «Сохранить как…»."),
           );
         if (existing !== code) {
           const writer = await b.handle.createWritable();
@@ -3468,9 +3872,9 @@ async function flushDisk(id) {
       if (e.name === "NotAllowedError") {
         b.waiting = true;
       } else {
-        b.error = e.message || "Не удалось записать файл.";
+        b.error = e.message || tr("Не удалось записать файл.");
       }
-      toast(b.error || "Для записи в файл нужно возобновить доступ.");
+      toast(b.error || tr("Для записи в файл нужно возобновить доступ."));
     } finally {
       b.saving = false;
       b.running = null;
@@ -3491,14 +3895,14 @@ async function disconnect(id, show = true) {
     await savedBinding(id, "delete");
   } catch {}
   localStatus();
-  if (show) toast("Автозапись в файл отключена.");
+  if (show) toast(tr("Автозапись в файл отключена."));
 }
 async function enableFile(id, choose = false) {
   const d = docs.get(id);
   if (!d) return;
   if (!window.showSaveFilePicker) {
     downloadSource(d);
-    toast("Браузер поддерживает скачивание копии .puml.");
+    toast(tr("Браузер поддерживает скачивание копии .puml."));
     return;
   }
   try {
@@ -3508,7 +3912,7 @@ async function enableFile(id, choose = false) {
       if (
         (await handle.requestPermission({ mode: "readwrite" })) !== "granted"
       ) {
-        toast("Браузер не предоставил доступ к файлу.");
+        toast(tr("Браузер не предоставил доступ к файлу."));
         return;
       }
     } else
@@ -3516,7 +3920,7 @@ async function enableFile(id, choose = false) {
         suggestedName: fileName(d),
         types: [
           {
-            description: "Диаграмма PlantUML",
+            description: tr("Диаграмма PlantUML"),
             accept: { "text/plain": [".puml", ".plantuml", ".uml", ".pu"] },
           },
         ],
@@ -3524,7 +3928,7 @@ async function enableFile(id, choose = false) {
     if (!docs.has(id)) return;
     for (const [otherId, b] of bindings) {
       if (otherId !== id && (await handle.isSameEntry(b.handle))) {
-        toast("Этот файл уже связан с другой вкладкой.");
+        toast(tr("Этот файл уже связан с другой вкладкой."));
         return;
       }
     }
@@ -3540,14 +3944,14 @@ async function enableFile(id, choose = false) {
     const baseline = await (await handle.getFile()).text(),
       b = { handle, last: baseline, waiting: false, saving: true };
     bindings.set(id, b);
-    if (openedTabs?.get(id) != null) persist(d);
+    if (d.starterIndex != null || openedTabs?.get(id) != null) persist(d);
     await rememberBinding(id, b);
     await flushDisk(id);
     localStatus();
-    if (!b.error && !b.waiting) toast("Автозапись включена · " + handle.name);
+    if (!b.error && !b.waiting) toast(tr("Автозапись включена · ") + handle.name);
   } catch (e) {
     if (e.name !== "AbortError")
-      toast("Не удалось связать файл. " + (e.message || e.name));
+      toast(tr("Не удалось связать файл. ") + (e.message || e.name));
   }
 }
 function openFileMenu() {
@@ -3556,23 +3960,23 @@ function openFileMenu() {
   const items = [];
   if (window.showSaveFilePicker) {
     if (!b)
-      items.push(["disk", "Включить автозапись в файл", () => enableFile(id)]);
+      items.push(["disk", tr("Включить автозапись в файл"), () => enableFile(id)]);
     if (b?.waiting)
-      items.push(["disk", "Возобновить доступ к файлу", () => enableFile(id)]);
+      items.push(["disk", tr("Возобновить доступ к файлу"), () => enableFile(id)]);
     if (b)
       items.push(
-        ["save", "Сохранить как…", () => enableFile(id, true)],
-        ["x", "Отключить автозапись", () => disconnect(id)],
+        ["save", tr("Сохранить как…"), () => enableFile(id, true)],
+        ["x", tr("Отключить автозапись"), () => disconnect(id)],
       );
   }
   items.push(
-    ["download", "Скачать исходник .puml", () => downloadSource(docs.get(id))],
+    ["download", tr("Скачать исходник .puml"), () => downloadSource(docs.get(id))],
     null,
-    ["folder", "Подключённые файлы…", () => resourceDialog(id)],
+    ["folder", tr("Подключённые файлы…"), () => resourceDialog(id)],
   );
   if (openedTabs) {
     const saved = sortedDocs().filter(doc => !openedTabs.has(doc.id)).reverse();
-    if (saved.length) items.push(["folder", "Сохранённые диаграммы…", () =>
+    if (saved.length) items.push(["folder", tr("Сохранённые диаграммы…"), () =>
       showMenu($("fileBtn"), saved.map(doc => ["workflow", doc.name, () => setTab(doc.id)]))
     ]);
   }
@@ -3592,6 +3996,7 @@ function download(blob, name) {
 function downloadEditor() {
   const page = editorShell.cloneNode(true);
   page.dataset.startup = "examples";
+  page.dataset.defaultLanguage = language;
   const assets = document.createRange();
   assets.setStartAfter(editorScript);
   assets.setEndAfter($("thirdPartyLicenses"));
@@ -3636,16 +4041,16 @@ async function importFile(file, handle) {
       .replace(/\r\n?/g, "\n");
     const {code, ink} = unpackFile(text);
     const d = newDoc(
-      file.name.replace(/\.[^.]+$/, "") || "Диаграмма",
+      file.name.replace(/\.[^.]+$/, "") || tr("Диаграмма"),
       code,
       file.name,
       ink,
     );
     if (handle) importHandles.set(d.id, handle);
     setTab(d.id);
-    toast("Файл открыт в новой вкладке.");
+    toast(tr("Файл открыт в новой вкладке."));
   } catch (e) {
-    toast("Не удалось открыть файл. " + e.message);
+    toast(tr("Не удалось открыть файл. ") + e.message);
   }
 }
 $("openBtn").onclick = async () => {
@@ -3655,7 +4060,7 @@ $("openBtn").onclick = async () => {
         multiple: false,
         types: [
           {
-            description: "Исходный код PlantUML",
+            description: tr("Исходный код PlantUML"),
             accept: {
               "text/plain": [".puml", ".plantuml", ".pu", ".uml", ".txt"],
             },
@@ -3685,7 +4090,7 @@ document.addEventListener("drop", async (e) => {
 async function exportImage(format) {
   const ink = current().ink || [];
   if (!liveModel() && !(ink.length && $("renderState").dataset.state === "idle")) {
-    toast("Дождитесь корректного предпросмотра диаграммы.");
+    toast(tr("Дождитесь корректного предпросмотра диаграммы."));
     return;
   }
   const model = svgModel,
@@ -3736,21 +4141,21 @@ async function exportImage(format) {
         0.95,
       ),
     );
-    if (!result) throw Error("Недостаточно памяти для изображения.");
+    if (!result) throw Error(tr("Недостаточно памяти для изображения."));
     download(result, name);
   } catch (e) {
-    toast("Не удалось экспортировать изображение. " + e.message);
+    toast(tr("Не удалось экспортировать изображение. ") + e.message);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 $("exportBtn").onclick = () =>
   showMenu($("exportBtn"), [
-    ["image", "Изображение PNG", () => exportImage("png")],
-    ["workflow", "Векторный SVG", () => exportImage("svg")],
-    ["image", "Изображение JPEG", () => exportImage("jpeg")],
+    ["image", tr("Изображение PNG"), () => exportImage("png")],
+    ["workflow", tr("Векторный SVG"), () => exportImage("svg")],
+    ["image", tr("Изображение JPEG"), () => exportImage("jpeg")],
     null,
-    ["filecode", "Исходник PlantUML (.puml)", () => downloadSource(current())],
+    ["filecode", tr("Исходник PlantUML (.puml)"), () => downloadSource(current())],
   ]);
 
 function resourceDialog(id) {
@@ -3758,12 +4163,12 @@ function resourceDialog(id) {
   if (!d) return;
   const files = d.resources || [];
   const body =
-    "<p>Подключите исходники, которые эта диаграмма читает через <code>!include</code>. Их содержимое сохранится во вкладке и войдёт в ссылку для отправки.</p>" +
+    "<p>" + tr("Подключите исходники, которые эта диаграмма читает через ") + "<code>!include</code>" + tr(". Их содержимое сохранится во вкладке и войдёт в ссылку для отправки.") + "</p>" +
     '<div id="resourceList"></div><input type="file" id="resourceFiles" multiple hidden><input type="file" id="resourceFolder" webkitdirectory multiple hidden>';
-  showDialog("Подключённые файлы", body, [
-    ["Добавить файлы", () => $("resourceFiles").click()],
-    ["Выбрать папку", () => $("resourceFolder").click()],
-    ["Готово", closeDialog, "primary"],
+  showDialog(tr("Подключённые файлы"), body, [
+    [tr("Добавить файлы"), () => $("resourceFiles").click()],
+    [tr("Выбрать папку"), () => $("resourceFolder").click()],
+    [tr("Готово"), closeDialog, "primary"],
   ]);
   const update = (resources) => {
     d.resources = resources;
@@ -3781,7 +4186,7 @@ function resourceDialog(id) {
     label.textContent = file.path;
     const remove = document.createElement("button");
     remove.className = "micro danger";
-    remove.title = "Убрать " + file.path;
+    remove.title = tr("Убрать ") + file.path;
     remove.setAttribute("aria-label", remove.title);
     remove.innerHTML = icon("x");
     remove.onclick = () => {
@@ -3811,7 +4216,7 @@ function resourceDialog(id) {
       update([...mapped.values()]);
       resourceDialog(id);
     } catch (e) {
-      toast("Не удалось прочитать файлы. " + e.message);
+      toast(tr("Не удалось прочитать файлы. ") + e.message);
     }
   }
   $("resourceFiles").onchange = (e) => attach(e.target, false);
@@ -3923,8 +4328,8 @@ dialog.addEventListener("keydown", (e) => {
 });
 function freshName() {
   let n = 1;
-  while ([...docs.values()].some((d) => d.name === "Диаграмма " + n)) n++;
-  return "Диаграмма " + n;
+  while ([...docs.values()].some((d) => d.name === tr("Диаграмма ") + n)) n++;
+  return tr("Диаграмма ") + n;
 }
 function addTab() {
   const d = newDoc(
@@ -3939,12 +4344,12 @@ function addTab() {
 $("newBtn").onclick = addTab;
 function renameDoc(d) {
   showDialog(
-    "Переименовать вкладку",
-    '<label for="docName">Название диаграммы</label><input id="docName" maxlength="120" required>',
+    tr("Переименовать вкладку"),
+    "<label for=\"docName\">" + tr("Название диаграммы") + "</label><input id=\"docName\" maxlength=\"120\" required>",
     [
-      ["Отмена", closeDialog],
+      [tr("Отмена"), closeDialog],
       [
-        "Сохранить",
+        tr("Сохранить"),
         () => {
           const name = $("docName").value.trim();
           if (!name) {
@@ -3969,13 +4374,13 @@ function renameDoc(d) {
 }
 function deleteDoc(d) {
   showDialog(
-    "Удалить вкладку?",
-    "<p>Локальная копия «" +
+    tr("Удалить вкладку?"),
+    "<p>" + tr("Локальная копия «") +
       plain(d.name) +
-      "» будет удалена. Файл на диске сохранится.</p>",
+      tr("» будет удалена. Файл на диске сохранится.") + "</p>",
     [
-      ["Отмена", closeDialog],
-      ["Удалить", () => deleteTabs([d]), "danger"],
+      [tr("Отмена"), closeDialog],
+      [tr("Удалить"), () => deleteTabs([d]), "danger"],
     ],
   );
 }
@@ -3984,17 +4389,17 @@ function confirmDeleteOtherTabs(keep) {
   if (!others.length) return;
   const name = "«" + plain(keep.name) + "»";
   function confirmFinal() {
-    showDialog("Подтвердите удаление",
-      "<p>Останется только <strong>" + name + "</strong>. Локальные копии остальных открытых диаграмм (" +
-      others.length + ") будут удалены. Файлы на диске сохранятся.</p>",
+    showDialog(tr("Подтвердите удаление"),
+      "<p>" + tr("Останется только ") + "<strong>" + name + "</strong>" + tr(". Локальные копии остальных открытых диаграмм (") +
+      others.length + tr(") будут удалены. Файлы на диске сохранятся.") + "</p>",
       [
-        ["Удалить остальные вкладки", () => deleteTabs(others, keep), "danger"],
-        ["Отмена", closeDialog],
+        [tr("Удалить остальные вкладки"), () => deleteTabs(others, keep), "danger"],
+        [tr("Отмена"), closeDialog],
       ]);
   }
-  showDialog("Удалить все остальные вкладки?",
-    "<p>Оставить вкладку <strong>" + name + "</strong> и удалить остальные (" + others.length + ")?</p>",
-    [["Отмена", closeDialog], ["Продолжить", confirmFinal]]);
+  showDialog(tr("Удалить все остальные вкладки?"),
+    "<p>" + tr("Оставить вкладку ") + "<strong>" + name + "</strong>" + tr(" и удалить остальные (") + others.length + ")?</p>",
+    [[tr("Отмена"), closeDialog], [tr("Продолжить"), confirmFinal]]);
 }
 async function removeStoredTab(id) {
   await pendingBackups.get(id);
@@ -4035,22 +4440,17 @@ async function deleteTabs(targets, keep) {
   } finally {
     workspace.inert = false;
   }
-  if (failed.length) toast("Не удалось удалить «" + failed.join("», «") + "». Вкладки остались открыты.");
+  if (failed.length) toast(tr("Не удалось удалить «") + failed.join("», «") + tr("». Вкладки остались открыты."));
 }
 $("aboutBtn").onclick = () =>
   showDialog(
-    "О сайте",
-    aboutContent,
+    tr("О сайте"),
+    localizedAbout(),
     [
-      ["Скачать редактор", downloadEditor],
-      ["Понятно", closeDialog, "primary"],
+      [tr("Скачать редактор"), downloadEditor],
+      [tr("Понятно"), closeDialog, "primary"],
     ],
   );
-// Set the Donation Alerts URL here when it is available.
-const donationUrl = "";
-$("donateBtn").onclick = () => {
-  if (donationUrl) window.open(donationUrl, "_blank", "noopener,noreferrer");
-};
 async function copyShareField(button) {
   const field = $(button.dataset.copy);
   const feedback = $("shareFeedback");
@@ -4067,20 +4467,20 @@ async function copyShareField(button) {
   feedback.classList.toggle("renderstate", copied);
   if (copied) {
     button.innerHTML = icon("checkcircle");
-    feedback.textContent = field.id === "shareAddress" ? "Адрес страницы скопирован." : "Код диаграммы скопирован.";
+    feedback.textContent = field.id === "shareAddress" ? tr("Адрес страницы скопирован.") : tr("Код диаграммы скопирован.");
     setTimeout(() => { button.innerHTML = icon("copy"); }, 1500);
   } else {
-    feedback.textContent = "Нажмите Ctrl+C, чтобы скопировать выделенный текст.";
+    feedback.textContent = tr("Нажмите Ctrl+C, чтобы скопировать выделенный текст.");
   }
 }
 $("shareBtn").onclick = () => {
   flushHash();
-  showDialog("Поделиться", [
-    '<div class="share-label"><label for="shareAddress">Адрес страницы</label>',
-    '<button class="icon" data-copy="shareAddress" aria-label="Копировать адрес страницы" title="Копировать адрес страницы">' + icon("copy") + '</button></div>',
+  showDialog(tr("Поделиться"), [
+    "<div class=\"share-label\"><label for=\"shareAddress\">" + tr("Адрес страницы") + "</label>",
+    "<button class=\"icon\" data-copy=\"shareAddress\" aria-label=\"" + tr("Копировать адрес страницы") + "\" title=\"" + tr("Копировать адрес страницы") + "\">" + icon("copy") + '</button></div>',
     '<input id="shareAddress" type="url" spellcheck="false" readonly>',
-    '<div class="share-label"><label for="shareCode">Код диаграммы</label>',
-    '<button class="icon" data-copy="shareCode" aria-label="Копировать код диаграммы" title="Копировать код диаграммы">' + icon("copy") + '</button></div>',
+    "<div class=\"share-label\"><label for=\"shareCode\">" + tr("Код диаграммы") + "</label>",
+    "<button class=\"icon\" data-copy=\"shareCode\" aria-label=\"" + tr("Копировать код диаграммы") + "\" title=\"" + tr("Копировать код диаграммы") + "\">" + icon("copy") + '</button></div>',
     '<textarea id="shareCode" spellcheck="false" rows="4" readonly></textarea>',
     '<div id="shareFeedback" class="renderstate" role="status"></div>',
   ].join(""));
@@ -4148,6 +4548,38 @@ document.addEventListener("keydown", (e) => {
       break;
   }
 });
+function changeLanguage(value) {
+  if (value !== "ru" && value !== "en") return;
+  preference("language", value);
+  language = value;
+  paintLanguage();
+  closeMenu();
+  $("toast").hidden = true;
+  updateSyntaxToggle();
+  setTheme(document.documentElement.dataset.theme);
+  setTool(tool, false);
+  syncSequenceTool();
+  updateSplitMetrics();
+  if (!current()) return;
+  let activeChanged = false;
+  for (const doc of visibleDocs()) {
+    if (!isPristineStarter(doc) || bindings.has(doc.id)) continue;
+    const [name, code] = starterSets[language][doc.starterIndex];
+    if (doc.code === code) continue;
+    doc.name = name;
+    doc.code = code;
+    if (doc.savedAt) persist(doc);
+    if (doc.id === currentId) activeChanged = true;
+  }
+  if (activeChanged) setTab(currentId);
+  else {
+    renderTabs();
+    updateDocumentTitle(current());
+    localStatus();
+  }
+  cursorInfo();
+}
+$("languageSelect").onchange = event => changeLanguage(event.target.value);
 async function initialize() {
   if (/Mac/.test(navigator.platform)) {
     const style = document.documentElement.style;
@@ -4204,7 +4636,7 @@ async function initialize() {
       ? docForLink(shared, active)
       : active ||
         sortedDocs()[0] ||
-        newDoc(...starterDiagrams[0]));
+        createStarter(0, true));
   setTab(d.id);
   restoreBindings();
   updateSyntaxToggle();
