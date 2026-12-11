@@ -419,8 +419,6 @@ main {
 .sourcepane {
   overflow: hidden;
   container: source / inline-size;
-  z-index: 1;
-  box-shadow: 4px 0 8px -5px var(--pane-shadow);
 }
 @container source (max-width: 115px) {
   .textlayer #source { padding-inline: 0; scrollbar-width: none; }
@@ -605,6 +603,18 @@ body.diagram-full .previewpane { flex: 1; }
   --fit-y: 68px;
   --paper-x: 32px;
   --paper-y: 28px;
+}
+@media (min-width: 691px) {
+  body:not(.diagram-full) .canvas-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    background: linear-gradient(to right, var(--pane-shadow), transparent);
+    opacity: 0.32;
+    pointer-events: none;
+    z-index: 1;
+  }
 }
 #viewport {
   width: 100%;
@@ -1058,7 +1068,6 @@ dialog::backdrop {
   .sourcepane {
     height: var(--rows, 36%);
     min-height: 110px;
-    box-shadow: 0 4px 8px -5px var(--pane-shadow);
   }
   .previewpane {
     flex: 1;
