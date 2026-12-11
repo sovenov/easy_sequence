@@ -56,6 +56,7 @@
   --canvas: #f3f6fa;
   --paper: #fff;
   --shadow: 0 3px 10px #1d38580c, 0 1px 3px #1d38580c;
+  --pane-shadow: #20375245;
   --danger: #ad3444;
   --warn: #925a13;
   --editor-ink: #202020;
@@ -84,6 +85,7 @@
   --canvas: #151e2a;
   --paper: #202a37;
   --shadow: 0 3px 14px #0003;
+  --pane-shadow: #0008;
   --danger: #ffa0a9;
   --warn: #f2c288;
   --editor-ink: #bbbebf;
@@ -417,6 +419,8 @@ main {
 .sourcepane {
   overflow: hidden;
   container: source / inline-size;
+  z-index: 1;
+  box-shadow: 4px 0 8px -5px var(--pane-shadow);
 }
 @container source (max-width: 115px) {
   .textlayer #source { padding-inline: 0; scrollbar-width: none; }
@@ -611,6 +615,22 @@ body.diagram-full .previewpane { flex: 1; }
   scrollbar-width: thin;
 }
 #viewport:focus:not(.tab-focus) { outline: none; }
+#lifelineTip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  max-width: min(360px, calc(100% - 12px));
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--ink);
+  font: 400 12px/1.35 "Segoe UI", Arial, sans-serif;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+}
 #board {
   min-height: 100%;
   min-width: 100%;
@@ -1038,6 +1058,7 @@ dialog::backdrop {
   .sourcepane {
     height: var(--rows, 36%);
     min-height: 110px;
+    box-shadow: 0 4px 8px -5px var(--pane-shadow);
   }
   .previewpane {
     flex: 1;
@@ -1184,6 +1205,7 @@ dialog::backdrop {
       <div id="paper" hidden><div id="art"></div><svg id="overlay" aria-hidden="true"></svg></div>
       <svg id="inkLayer" width="1" height="1" aria-hidden="true"><defs id="draftDefs"></defs><g id="inkStrokes"></g></svg>
     </div></div></div>
+    <div id="lifelineTip" role="tooltip" dir="auto" hidden></div>
     <div id="issue" hidden role="status"></div>
     <div class="renderstate" id="renderState" role="status">Подготовка…</div>
     <div id="panHint" role="status" hidden>Для перемещения холста используйте ПКМ.</div>
@@ -2650,6 +2672,7 @@ function renderStatus(text, state) {
   status.hidden = !text;
 }
 function scheduleRender(delay = 140) {
+  hideLifelineTip();
   const ticket = ++revision;
   clearTimeout(renderTimer);
   renderStatus(tr("Обновление…"), "pending");
@@ -2820,31 +2843,64 @@ function tokenFor(name) {
   if (/^[\p{L}_$][\p{L}\p{N}_.$]*$/u.test(name)) return name;
   return '"' + name.replaceAll('"', '\\"') + '"';
 }
+function participantLabels(root) {
+  const labels = new Map();
+  for (const block of root.querySelectorAll(".participant-head,.participant-tail")) {
+    const id = block.dataset.entityUid;
+    const texts = [...block.querySelectorAll("text")];
+    const nameParts = texts.filter(t => !(t.getAttribute("font-style") === "italic" && /^«.*»$/u.test(t.textContent.trim())));
+    const parts = nameParts.length ? nameParts : texts;
+    if (!labels.has(id)) {
+      // Creole can split one line across several text elements. Preserve the displayed line breaks.
+      const name = parts.map((part, i) => {
+        const newline = i > 0 && part.getAttribute("y") !== parts[i - 1].getAttribute("y");
+        return (newline ? "\n" : "") + part.textContent;
+      }).join("").trim();
+      labels.set(id, {name, copies: []});
+    }
+    labels.get(id).copies.push(parts.length ? parts : [block]);
+  }
+  return labels;
+}
+function lifelineSegments(root, labels) {
+  const segments = [];
+  const toRoot = root.getScreenCTM().inverse();
+  for (const group of root.querySelectorAll(".participant-lifeline")) {
+    const label = labels.get(group.dataset.entityUid);
+    if (!label) continue;
+    for (const line of group.querySelectorAll("line")) {
+      // Use SVG endpoints even when the entire segment is off screen at render time.
+      const matrix = toRoot.multiply(line.getScreenCTM());
+      const start = new DOMPoint(line.x1.baseVal.value, line.y1.baseVal.value).matrixTransform(matrix);
+      const end = new DOMPoint(line.x2.baseVal.value, line.y2.baseVal.value).matrixTransform(matrix);
+      if (start.y !== end.y) {
+        segments.push({label, x: start.x, top: Math.min(start.y, end.y), bottom: Math.max(start.y, end.y)});
+      }
+    }
+  }
+  return segments;
+}
 function makeModel(root, prep, code) {
   const lines = code.split("\n"),
     lineOf = (g) => prep.map[Number(g.dataset.sourceLine)];
+  const labels = participantLabels(root);
+  const lifelines = lifelineSegments(root, labels);
   const parties = [...root.querySelectorAll(".participant-head")]
     .map((g) => {
       const box = g.getBBox(),
         line = lineOf(g);
-      const lifeline = [...root.querySelectorAll(".participant-lifeline")].find(
-        (n) => n.dataset.entityUid === g.dataset.entityUid,
-      );
-      const shaft = lifeline?.querySelector("line");
       const token = participantToken(g, lines[line]);
-      const label =
-        [...g.querySelectorAll("text")]
-          .map((t) => t.textContent)
-          .filter((s) => !s.startsWith("«"))
-          .join(" ") || unquote(token);
+      const info = labels.get(g.dataset.entityUid);
+      const shaft = lifelines.find(segment => segment.label === info);
+      if (!info.name) info.name = unquote(token);
       return {
         g,
         id: g.dataset.entityUid,
         name: g.dataset.qualifiedName,
-        label,
+        label: info.name,
         token,
         line,
-        x: shaft ? +shaft.getAttribute("x1") : box.x + box.width / 2,
+        x: shaft ? shaft.x : box.x + box.width / 2,
         box,
       };
     })
@@ -2859,6 +2915,8 @@ function makeModel(root, prep, code) {
     root,
     code,
     docId: currentId,
+    participantLabels: labels,
+    lifelines,
     parties,
     messages,
     width: root.viewBox.baseVal.width,
@@ -2901,11 +2959,17 @@ async function renderCurrent(ticket) {
       else centerDiagram();
     }
     addMessageTargets();
+    refreshLifelineTip();
   } catch (e) {
     if (ticket === revision) failRender(String(e.message || e), e.line);
   }
 }
 function addMessageTargets() {
+  for (const group of svgModel.root.querySelectorAll(".participant-lifeline")) {
+    const info = svgModel.participantLabels.get(group.dataset.entityUid);
+    if (info?.name) group.setAttribute("aria-label", info.name);
+    for (const title of group.querySelectorAll("title")) title.remove();
+  }
   for (const group of svgModel.root.querySelectorAll(
     ".participant-head,.participant-tail",
   )) {
@@ -3206,6 +3270,7 @@ function zoomTo(z, anchor = viewportCenter()) {
   sizeDiagram();
   const rect = $("inkLayer").getBoundingClientRect();
   viewport.scrollBy(rect.left + x * newZoom - anchor.x, rect.top + y * newZoom - anchor.y);
+  refreshLifelineTip();
 }
 $("zoomIn").onclick = () => zoomTo((viewFor().zoom || 1) * 1.2);
 $("zoomOut").onclick = () => zoomTo((viewFor().zoom || 1) / 1.2);
@@ -3299,6 +3364,7 @@ document
 
 let drag = null;
 function cancelGesture() {
+  hideLifelineTip();
   if (drag?.frame) cancelAnimationFrame(drag.frame);
   if (drag?.mode === "brush") drag.preview.remove();
   if (drag?.mode === "eraser") {
@@ -3313,7 +3379,82 @@ function cancelGesture() {
   viewport.classList.remove("panning");
 }
 const viewport = $("viewport");
-viewport.addEventListener("pointerleave", () => { $("brushCursor").hidden = true; });
+const lifelineTip = $("lifelineTip");
+let hoverPoint = null, hoveredLabel = null, lifelineTimer;
+function hideLifelineTip() {
+  clearTimeout(lifelineTimer);
+  hoveredLabel = null;
+  lifelineTip.hidden = true;
+}
+function leaveLifeline() {
+  hoverPoint = null;
+  hideLifelineTip();
+}
+function lifelineNearPointer() {
+  if (drag || isInkTool() || !liveModel() || !svgModel.lifelines.length) return null;
+  if (!$("paper").contains(document.elementFromPoint(hoverPoint.x, hoverPoint.y))) return null;
+  const matrix = svgModel.root.getScreenCTM();
+  const x = (hoverPoint.x - matrix.e) / matrix.a, y = (hoverPoint.y - matrix.f) / matrix.d;
+  // The engine's original hit band is 8 SVG units wide. Double it and keep it usable when zoomed out.
+  let radius = Math.max(8, 8 / matrix.a);
+  let nearestLabel = null;
+  for (const line of svgModel.lifelines) {
+    const distance = Math.abs(x - line.x);
+    if (y >= line.top && y <= line.bottom && distance <= radius) {
+      nearestLabel = line.label;
+      radius = distance;
+    }
+  }
+  return nearestLabel;
+}
+function refreshLifelineTip(reveal = false) {
+  if (!hoverPoint) return;
+  const info = lifelineNearPointer();
+  if (!info?.name) {
+    if (hoveredLabel) hideLifelineTip();
+    return;
+  }
+  const bounds = viewport.getBoundingClientRect();
+  const width = viewport.clientWidth, height = viewport.clientHeight;
+  const readable = info.copies.some(parts => parts.every(part => {
+    const r = part.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= bounds.left && r.top >= bounds.top &&
+      r.right <= bounds.left + width && r.bottom <= bounds.top + height;
+  }));
+  if (readable) {
+    if (hoveredLabel) hideLifelineTip();
+    return;
+  }
+  if (hoveredLabel !== info) {
+    hideLifelineTip();
+    hoveredLabel = info;
+    lifelineTimer = setTimeout(() => refreshLifelineTip(true), 250);
+    return;
+  }
+  if (reveal) {
+    lifelineTip.textContent = info.name;
+    lifelineTip.hidden = false;
+  }
+  if (lifelineTip.hidden) return;
+  const x = hoverPoint.x - bounds.left, y = hoverPoint.y - bounds.top;
+  const w = lifelineTip.offsetWidth, h = lifelineTip.offsetHeight;
+  lifelineTip.style.left = Math.max(4, x + 12 + w <= width - 4 ? x + 12 : x - 12 - w) + "px";
+  lifelineTip.style.top = Math.max(4, y + 16 + h <= height - 4 ? y + 16 : y - 8 - h) + "px";
+}
+function trackLifelinePointer(e) {
+  if (drag || e.buttons || e.pointerType === "touch" || isInkTool()) return;
+  hoverPoint = {x: e.clientX, y: e.clientY};
+  refreshLifelineTip();
+}
+viewport.addEventListener("pointerenter", trackLifelinePointer);
+viewport.addEventListener("wheel", trackLifelinePointer, {passive: true});
+viewport.addEventListener("scroll", () => refreshLifelineTip(), {passive: true});
+new ResizeObserver(() => refreshLifelineTip()).observe(viewport);
+viewport.addEventListener("pointerleave", () => {
+  leaveLifeline();
+  $("brushCursor").hidden = true;
+});
+viewport.addEventListener("pointercancel", leaveLifeline);
 viewport.addEventListener("pointerenter", cursorAt);
 // Only tab navigation should draw a focus ring around the scrollable canvas.
 document.addEventListener("keydown", (e) => {
@@ -3321,7 +3462,7 @@ document.addEventListener("keydown", (e) => {
 }, true);
 document.addEventListener("pointerdown", () => viewport.classList.remove("tab-focus"), true);
 viewport.addEventListener("contextmenu", (e) => e.preventDefault());
-window.addEventListener("blur", cancelGesture);
+window.addEventListener("blur", () => { leaveLifeline(); cancelGesture(); });
 function diagramPoint(e) {
   const rect = svgModel.root.getBoundingClientRect();
   return {
@@ -3347,6 +3488,7 @@ function isEmptyCanvas(target) {
     (target === $("paper") || target === $("art") || target === svgModel?.root);
 }
 viewport.addEventListener("pointerdown", (e) => {
+  leaveLifeline();
   if (drag || ![0, 1, 2].includes(e.button)) return;
   let mode, start, from;
   if (e.button === 2 || e.button === 1) {
@@ -3398,6 +3540,7 @@ function overlayShape(tag, attrs) {
 }
 viewport.addEventListener("pointermove", (e) => {
   cursorAt(e);
+  trackLifelinePointer(e);
   if (!drag || drag.pointer !== e.pointerId) return;
   if (!(e.buttons & drag.buttonMask)) { cancelGesture(); return; }
   if (drag.mode === "brush" || drag.mode === "eraser") {
@@ -3511,6 +3654,7 @@ viewport.addEventListener("pointerup", (e) => {
     messageForm({ from: action.from, to, y: action.start.y });
 });
 viewport.addEventListener("pointercancel", cancelGesture);
+viewport.addEventListener("pointerup", trackLifelinePointer);
 viewport.addEventListener("lostpointercapture", (e) => {
   if (drag?.pointer === e.pointerId) cancelGesture();
 });
@@ -4230,6 +4374,7 @@ function closeMenu() {
   $("menu").hidden = true;
 }
 function showMenu(anchor, items, contextEvent) {
+  leaveLifeline();
   if (!contextEvent && menuAnchor === anchor && !$("menu").hidden) {
     closeMenu();
     return;
@@ -4287,6 +4432,7 @@ $("menu").addEventListener("keydown", (e) => {
 });
 const dialog = $("dialog");
 function showDialog(title, html, actions = []) {
+  leaveLifeline();
   closeMenu();
   if (dialog.open) dialog.close();
   $("dlgTitle").textContent = title;
